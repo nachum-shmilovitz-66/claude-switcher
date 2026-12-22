@@ -155,21 +155,24 @@ namespace ClaudeSwitcher
             if (account.IsMain) return;
             var isOpen = IsOpen(claude, account);
             if (MessageBox.Show($"Remove \"{account.Name}\"?\n\n"
-                    + (isOpen ? "Its Claude is open and closes first, which stops anything it is doing. " : "") + "Its data on this PC moves to the Recycle Bin: the sign-in, settings, "
+                    + (isOpen ? "Its Claude is open and is ended first, which stops anything it is doing. " : "") + "Its data on this PC moves to the Recycle Bin: the sign-in, settings, "
                     + "and local Code and Cowork sessions. If it is too big for the Recycle Bin, Windows asks before deleting it for "
                     + "good. Chats stored on claude.ai stay there.", Program.Title,
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
-            if (isOpen)
-            {
-                claude.End(folder => store.FindByFolder(folder)?.Id == account.Id);
-                System.Threading.Thread.Sleep(1000);   // its helpers end last
-            }
+            if (signingIn?.Id == account.Id) EndSignIn();   // first, so that a late link can't start its Claude again
+            if (isOpen) claude.End(folder => store.FindByFolder(folder)?.Id == account.Id);
             // It may also have been opened while the question was up; then the answer didn't cover closing it.
             if (IsOpen(claude, account)) throw new IOException($"\"{account.Name}\" wasn't removed: its Claude is still open.");
-            if (signingIn?.Id == account.Id) EndSignIn();
-            // AllDialogs: without it, Windows deletes a folder that doesn't fit the Recycle Bin and doesn't say so.
-            store.Remove(account.Id, folder => FileSystem.DeleteDirectory(
-                folder, UIOption.AllDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException));
+            try
+            {
+                // AllDialogs: without it, Windows deletes a folder that doesn't fit the Recycle Bin and doesn't say so.
+                store.Remove(account.Id, folder => FileSystem.DeleteDirectory(
+                    folder, UIOption.AllDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException));
+            }
+            catch (OperationCanceledException) when (isOpen)
+            {
+                throw new IOException($"\"{account.Name}\" wasn't removed. Its Claude was closed.");
+            }
         }
 
         private bool IsOpen(ClaudeApp claude, Account account) => RunningIds(claude).Contains(account.Id);

@@ -84,9 +84,9 @@ On a Mac with a full menu bar, open Claude Switcher again from Spotlight: its me
 
 ## Remove
 
-Remove accounts first (**Manage ▸ account ▸ Remove**, which closes their Claude and moves
-their data, including the sign-in, to the Trash or Recycle Bin). Uninstalling alone leaves that data on the computer. Then delete
-the app from Applications, or uninstall it in Windows Settings. On a Mac, the account list and the preferences file named
+Remove accounts first: **Manage ▸ account ▸ Remove** closes their Claude (on Windows it is ended) and moves their data,
+including the sign-in, to the Trash or Recycle Bin. Uninstalling alone leaves that data on the computer. Then delete the
+app from Applications, or uninstall it in Windows Settings. On a Mac, the account list and the preferences file named
 in [SECURITY.md](SECURITY.md) stay until you delete them.
 
 ## License

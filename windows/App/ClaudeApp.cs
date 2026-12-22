@@ -122,12 +122,41 @@ namespace ClaudeSwitcher
                 {
                     var arguments = ArgumentsOf(process.Id);
                     if (arguments == null || !CommandLine.IsMainProcess(arguments) || !matches(CommandLine.DataFolder(arguments))) continue;
-                    _ = process.Handle;   // from here on the id can't pass to another process, so look once more
-                    arguments = ArgumentsOf(process.Id);
-                    if (arguments == null || !matches(CommandLine.DataFolder(arguments))) continue;
-                    process.Kill();
-                    process.WaitForExit(10000);
+                    try
+                    {
+                        _ = process.Handle;   // from here on the id can't pass to another process, so look once more
+                        arguments = ArgumentsOf(process.Id);
+                        if (arguments == null || !matches(CommandLine.DataFolder(arguments))) continue;
+                        process.Kill();
+                        process.WaitForExit(10000);
+                    }
+                    catch (Exception e) when ((e is InvalidOperationException || e is System.ComponentModel.Win32Exception) && HasEnded(process)) { }
                 }
+            // Its helper processes end a little later, and can still have files open in the folder.
+            for (var tries = 0; IsInUse(matches); tries++)
+            {
+                if (tries == 40) throw new IOException("Its Claude is still closing. Try again in a moment.");
+                System.Threading.Thread.Sleep(250);
+            }
+        }
+
+        private static bool HasEnded(Process process)
+        {
+            try { return process.HasExited; }
+            catch (InvalidOperationException) { return true; }
+            catch (System.ComponentModel.Win32Exception) { return false; }
+        }
+
+        /// <summary>True while any process of Claude, helpers included, was started for a matching data folder.</summary>
+        private static bool IsInUse(Func<string?, bool> matches)
+        {
+            foreach (var process in Process.GetProcessesByName("claude"))
+                using (process)
+                {
+                    var arguments = ArgumentsOf(process.Id);
+                    if (arguments != null && matches(CommandLine.DataFolder(arguments))) return true;
+                }
+            return false;
         }
 
         /// <summary>The arguments of a process of this Claude, or null for anything else.</summary>

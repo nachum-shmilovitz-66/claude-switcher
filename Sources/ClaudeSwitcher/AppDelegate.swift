@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private let menu = NSMenu()
     private var lastUsedID: String?
+    /// Accounts whose Claude is closing so that they can be removed.
+    private var removing = Set<String>()
 
     /// "Will", not "did": a link that starts this app arrives between the two.
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -93,6 +95,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let waiting = router.waitingFor {
             menu.addItem(label("Waiting for the browser sign-in of “\(waiting.name)”"))
             menu.addItem(item("Stop Waiting", #selector(stopWaiting)))
+            menu.addItem(.separator())
+        }
+        for account in store.accounts where removing.contains(account.id) {
+            menu.addItem(label("Closing “\(account.name)” to remove it…"))
             menu.addItem(.separator())
         }
         menu.addItem(item("Add Account…", #selector(add), key: "n"))
@@ -220,7 +226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func remove(_ sender: NSMenuItem) {
-        guard let account = account(sender) else { return }
+        guard let account = account(sender), !account.isMain, !removing.contains(account.id) else { return }
         let isOpen = copies.copy(for: account) != nil
         let alert = NSAlert()
         alert.messageText = "Remove “\(account.name)”?"
@@ -232,8 +238,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard run(alert) == .alertFirstButtonReturn else { return }
         // It may have been opened while the question was up; then the answer didn't cover closing it.
         guard isOpen || copies.isFree(account) else { return notClosed(account) }
+        removing.insert(account.id)
         copies.close(account) { [weak self] closed in
             guard let self else { return }
+            removing.remove(account.id)
             guard closed else { return notClosed(account) }
             do {
                 if router.waitingFor?.id == account.id { router.end() }
@@ -243,8 +251,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func notClosed(_ account: Account) {
-        show("“\(account.name)” wasn’t removed", "Its Claude is still open. It may be asking something in its window. "
-             + "Close it, then remove the account again.")
+        show("“\(account.name)” wasn’t removed", "Its Claude hasn’t quit yet. It may still be finishing, or asking "
+             + "something in its window. Try again once it has closed.")
     }
 
     /// Open at Login starts out on. Done once, at the first start of an installed copy, so turning it off lasts.

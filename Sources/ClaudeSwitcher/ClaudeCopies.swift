@@ -74,15 +74,16 @@ final class ClaudeCopies {
         }
     }
 
-    /// Quits the account's Claude the normal way and says whether its folder is free. Claude can take a while, or ask
-    /// about work in progress, so this waits up to 20 seconds. Free means free twice in a row: its helpers end last.
+    /// Quits the account's Claude the normal way and says whether its folder is free. Claude can ask about work in
+    /// progress, and gives its own clean-up more than a minute, so this waits up to 100 seconds. Free means free twice
+    /// in a row, which leaves a moment for its helper processes.
     func close(_ account: Account, then done: @escaping (Bool) -> Void) {
         copy(for: account)?.terminate()
         var checks = 0, free = 0
         let timer = Timer(timeInterval: 0.5, repeats: true) { timer in
             checks += 1
             free = self.isFree(account) ? free + 1 : 0
-            guard free == 2 || checks == 40 else { return }
+            guard free == 2 || checks == 200 else { return }
             timer.invalidate()
             done(free == 2)
         }
