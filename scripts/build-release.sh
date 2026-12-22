@@ -3,7 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 version="$(cat "$root/VERSION")"
-swift test --package-path "$root" 2>&1 | tail -1
+swift test --package-path "$root"
 dotnet run --project "$root/windows/Tests"
 "$root/scripts/build-windows-setup.sh"
 "$root/scripts/build-pkg.sh"

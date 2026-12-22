@@ -19,7 +19,9 @@ trap 'rm -rf "$stage"; [[ -n "$done" ]] || rm -f "$out"' EXIT
 mkdir -p "$stage/root"
 ditto "$root/dist/Claude Switcher.app" "$stage/root/Claude Switcher.app"
 pkgbuild --analyze --root "$stage/root" "$stage/components.plist" >/dev/null
-/usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$stage/components.plist"
+# Always install to /Applications, even if an older copy was moved elsewhere.
+/usr/libexec/PlistBuddy -c "Delete :0:BundleIsRelocatable" "$stage/components.plist" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :0:BundleIsRelocatable bool false" "$stage/components.plist"
 pkgbuild --root "$stage/root" --component-plist "$stage/components.plist" --identifier com.shmilovitz.claudeswitcher \
   --version "$version" --install-location /Applications --sign "$installer_id" --timestamp "$out" >/dev/null
 xcrun notarytool submit "$out" --keychain-profile "$profile" --wait | grep -E "status|id:" | tail -2
