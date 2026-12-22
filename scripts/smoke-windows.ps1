@@ -38,10 +38,10 @@ Check 'it opens when Windows starts (on by default after a first install)' ([boo
 @'
 
 Now by hand, with the icon next to the clock:
-  1. Your account shows a green dot while Claude is open, and clicking it brings Claude to the front.
+  1. The menu shows Add account, and no accounts yet.
   2. Add account: a second Claude opens at the sign-in page. Sign in with the browser; when Windows asks, choose
      Claude Switcher. The new account is signed in, and the first one still is.
-  3. Clicking the accounts switches between them.
+  3. Main and the new account are now in the menu, with a green dot while open. Clicking them switches between them.
   4. Win+R, claude://claude.ai/new : it opens in the main account, without a question.
-  5. Quit the added Claude and remove the account. Then uninstall Claude Switcher in Settings.
+  5. Quit the added Claude and remove the account. The account list is gone again. Then uninstall Claude Switcher in Settings.
 '@

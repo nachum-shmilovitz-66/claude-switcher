@@ -54,12 +54,13 @@ Install the Claude desktop app itself from [claude.com/download](https://claude.
 
 ## Use
 
-1. Click the Claude Switcher icon. **Main** is the account you already use; nothing about it changes.
-2. **Add account**, name it, and sign in once in the Claude window that opens.
+1. Click the Claude Switcher icon and choose **Add account**.
+2. Name it, and sign in once in the Claude window that opens.
    - *macOS* asks whether Claude Switcher may control Claude. Click Allow: that is how it passes on the sign-in link.
    - *Windows* asks which app should open the link. Choose Claude Switcher, just once.
    - If Claude offers a code by email, you can type that instead; then no link is needed.
-3. From then on, click an account to switch to it. A green dot means it is open.
+3. From then on, click an account to switch to it. **Main** is the account you already used; nothing about it changes. A
+   green dot means an account is open.
 
 It opens when you log in. To change that, untick **Open at Login** in its menu (*Open when Windows starts* on Windows).
 

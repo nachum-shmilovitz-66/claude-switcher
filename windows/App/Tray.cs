@@ -51,7 +51,7 @@ namespace ClaudeSwitcher
             else
             {
                 var running = RunningIds(claude);
-                foreach (var account in store.Accounts)
+                foreach (var account in store.Listed)
                 {
                     var isOpen = running.Contains(account.Id);
                     var item = Item(Escape(account.Name), () => claude.Open(store.FolderOf(account), null));
@@ -59,7 +59,7 @@ namespace ClaudeSwitcher
                     item.ToolTipText = isOpen ? "Open. Click to switch to it." : "Not open. Click to start it.";
                     menu.Items.Add(item);
                 }
-                menu.Items.Add(new ToolStripSeparator());
+                if (store.Listed.Count > 0) menu.Items.Add(new ToolStripSeparator());
                 if (signingIn != null)
                 {
                     menu.Items.Add(new ToolStripMenuItem($"Waiting for the browser sign-in of \"{Escape(signingIn.Name)}\"") { Enabled = false });
@@ -67,9 +67,12 @@ namespace ClaudeSwitcher
                     menu.Items.Add(new ToolStripSeparator());
                 }
                 menu.Items.Add(Item("Add account...", () => Add(claude)));
-                var manage = new ToolStripMenuItem("Manage");
-                foreach (var account in store.Accounts) manage.DropDownItems.Add(ManageItem(claude, account));
-                menu.Items.Add(manage);
+                if (store.Listed.Count > 0)
+                {
+                    var manage = new ToolStripMenuItem("Manage");
+                    foreach (var account in store.Listed) manage.DropDownItems.Add(ManageItem(claude, account));
+                    menu.Items.Add(manage);
+                }
             }
             menu.Items.Add(new ToolStripSeparator());
             var startup = Item("Open when Windows starts", () => Startup.Set(!Startup.IsOn));
@@ -102,8 +105,10 @@ namespace ClaudeSwitcher
         private void Add(ClaudeApp claude)
         {
             if (!NoOtherSignIn(null)) return;
+            var others = store.Listed.Count > 0 ? "Your other accounts stay signed in."
+                : "The account you use now stays signed in and is listed as Main.";
             var name = NameDialog.Ask("Add an account", "Name it, for example Work or Private. Claude then opens a new window where "
-                + "you sign in once. Your other accounts stay signed in.", "Add", "");
+                + "you sign in once. " + others, "Add", "");
             if (name != null) SignIn(claude, store.Add(name));
         }
 

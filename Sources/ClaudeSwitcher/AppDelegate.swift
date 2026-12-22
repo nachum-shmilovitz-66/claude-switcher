@@ -80,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         let runningIDs = Set(copies.running.compactMap { copies.account(of: $0)?.id })
-        for (index, account) in store.accounts.enumerated() {
+        for (index, account) in store.listed.enumerated() {
             let entry = item(account.name, #selector(openClicked(_:)), key: index < 9 ? "\(index + 1)" : "", account: account)
             let isRunning = runningIDs.contains(account.id)
             entry.state = account.id == lastUsedID && isRunning ? .on : .off
@@ -88,16 +88,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             entry.toolTip = isRunning ? "Open. Click to switch to it." : "Not open. Click to start it."
             menu.addItem(entry)
         }
-        menu.addItem(.separator())
+        if !store.listed.isEmpty { menu.addItem(.separator()) }
         if let waiting = router.waitingFor {
             menu.addItem(label("Waiting for the browser sign-in of “\(waiting.name)”"))
             menu.addItem(item("Stop Waiting", #selector(stopWaiting)))
             menu.addItem(.separator())
         }
         menu.addItem(item("Add Account…", #selector(add), key: "n"))
-        let manage = NSMenuItem(title: "Manage", action: nil, keyEquivalent: "")
-        manage.submenu = manageMenu(runningIDs)
-        menu.addItem(manage)
+        if !store.listed.isEmpty {
+            let manage = NSMenuItem(title: "Manage", action: nil, keyEquivalent: "")
+            manage.submenu = manageMenu(runningIDs)
+            menu.addItem(manage)
+        }
         menu.addItem(.separator())
         let login = item("Open at Login", #selector(toggleLogin))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -108,7 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func manageMenu(_ runningIDs: Set<String>) -> NSMenu {
         let result = NSMenu()
-        for account in store.accounts {
+        for account in store.listed {
             let actions = NSMenu()
             actions.autoenablesItems = false
             let isRunning = runningIDs.contains(account.id)
@@ -170,8 +172,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func add() {
         guard noOtherSignIn(than: nil) else { return }
+        let others = store.listed.isEmpty ? "The account you use now stays signed in and is listed as Main."
+            : "Your other accounts stay signed in."
         guard let name = ask("Add an account", "Name it, for example Work or Private. Claude then opens a new window "
-                             + "where you sign in once. Your other accounts stay signed in.", button: "Add", value: "")
+                             + "where you sign in once. " + others, button: "Add", value: "")
         else { return }
         do { startSignIn(try store.add(name: name)) } catch { show("The account wasn’t added", error.localizedDescription) }
     }

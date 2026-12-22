@@ -62,6 +62,18 @@ public sealed class AccountStoreTests : IDisposable
     }
 
     [Fact]
+    public void Main_is_listed_only_while_there_is_another_account()
+    {
+        var store = Open();
+        Assert.Empty(store.Listed);
+        store.Add("Work");
+        Assert.Equal(new[] { "Main", "Work" }, store.Listed.Select(a => a.Name));
+        store.Remove("work", folder => Directory.Delete(folder, true));
+        Assert.Empty(store.Listed);
+        Assert.Single(store.Accounts);
+    }
+
+    [Fact]
     public void Remove_discards_the_folder_first_and_never_touches_main()
     {
         var store = Open();

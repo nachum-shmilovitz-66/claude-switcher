@@ -42,6 +42,9 @@ namespace ClaudeSwitcher.Core
         private List<Account> accounts = new List<Account>();
 
         public IReadOnlyList<Account> Accounts => accounts;
+
+        /// <summary>What the menu shows: nothing while Main is alone, because there is nothing to switch to yet.</summary>
+        public IReadOnlyList<Account> Listed => accounts.Count > 1 ? accounts : new List<Account>();
         private string Root => Path.Combine(appData, "ClaudeSwitcher");
         private string ListFile => Path.Combine(Root, "accounts.json");
 

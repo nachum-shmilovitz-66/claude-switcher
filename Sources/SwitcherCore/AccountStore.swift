@@ -10,6 +10,9 @@ public final class AccountStore {
     public let root: URL
     public private(set) var accounts: [Account] = []
 
+    /// What the menu shows: nothing while Main is alone, because there is nothing to switch to yet.
+    public var listed: [Account] { accounts.count > 1 ? accounts : [] }
+
     private var file: URL { root.appendingPathComponent("accounts.json") }
     private let files = FileManager.default
 

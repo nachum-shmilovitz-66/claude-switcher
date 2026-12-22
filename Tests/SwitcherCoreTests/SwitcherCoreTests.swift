@@ -61,6 +61,16 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertThrowsError(try store.rename("gone", to: "x")) { XCTAssertEqual($0 as? AccountError, .unknownAccount) }
     }
 
+    func testMainIsListedOnlyWhileThereIsAnotherAccount() throws {
+        let store = try AccountStore(root: root)
+        XCTAssertEqual(store.listed, [])
+        let work = try store.add(name: "Work")
+        XCTAssertEqual(store.listed.map(\.name), ["Main", "Work"])
+        try store.remove(work.id) { try self.files.removeItem(at: $0) }
+        XCTAssertEqual(store.listed, [])
+        XCTAssertEqual(store.accounts.map(\.id), ["main"])
+    }
+
     func testRemoveDiscardsTheFolder() throws {
         let store = try AccountStore(root: root)
         let account = try store.add(name: "Work")
