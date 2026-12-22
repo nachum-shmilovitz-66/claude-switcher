@@ -43,5 +43,5 @@ Now by hand, with the icon next to the clock:
      Claude Switcher. The new account is signed in, and the first one still is.
   3. Main and the new account are now in the menu, with a green dot while open. Clicking them switches between them.
   4. Win+R, claude://claude.ai/new : it opens in the main account, without a question.
-  5. Quit the added Claude and remove the account. The account list is gone again. Then uninstall Claude Switcher in Settings.
+  5. Remove the added account while its Claude is open: it closes, and your own Claude stays open. The account list is gone again. Then uninstall Claude Switcher in Settings.
 '@

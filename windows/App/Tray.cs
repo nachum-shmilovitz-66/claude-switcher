@@ -106,7 +106,7 @@ namespace ClaudeSwitcher
         {
             if (!NoOtherSignIn(null)) return;
             var others = store.Listed.Count > 0 ? "Your other accounts stay signed in."
-                : $"The account you use now stays signed in and is listed as {store.Accounts[0].Name}.";
+                : $"The Claude you use now is already included, as {store.Accounts[0].Name}: add only your other account.";
             var name = NameDialog.Ask("Add an account", "Name it, for example Work or Private. Claude then opens a new window where "
                 + "you sign in once. " + others, "Add", "");
             if (name != null) SignIn(claude, store.Add(name));
@@ -152,24 +152,27 @@ namespace ClaudeSwitcher
 
         private void Remove(ClaudeApp claude, Account account)
         {
-            if (IsOpen(claude, account)) return;
-            if (MessageBox.Show($"Remove \"{account.Name}\"?\n\nIts data on this PC moves to the Recycle Bin: the sign-in, settings, "
+            if (account.IsMain) return;
+            var isOpen = IsOpen(claude, account);
+            if (MessageBox.Show($"Remove \"{account.Name}\"?\n\n"
+                    + (isOpen ? "Its Claude is open and closes first, which stops anything it is doing. " : "") + "Its data on this PC moves to the Recycle Bin: the sign-in, settings, "
                     + "and local Code and Cowork sessions. If it is too big for the Recycle Bin, Windows asks before deleting it for "
                     + "good. Chats stored on claude.ai stay there.", Program.Title,
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
-            if (IsOpen(claude, account)) return;   // it may have been opened while the question was up
+            if (isOpen)
+            {
+                claude.End(folder => store.FindByFolder(folder)?.Id == account.Id);
+                System.Threading.Thread.Sleep(1000);   // its helpers end last
+            }
+            // It may also have been opened while the question was up; then the answer didn't cover closing it.
+            if (IsOpen(claude, account)) throw new IOException($"\"{account.Name}\" wasn't removed: its Claude is still open.");
             if (signingIn?.Id == account.Id) EndSignIn();
             // AllDialogs: without it, Windows deletes a folder that doesn't fit the Recycle Bin and doesn't say so.
             store.Remove(account.Id, folder => FileSystem.DeleteDirectory(
                 folder, UIOption.AllDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException));
         }
 
-        private bool IsOpen(ClaudeApp claude, Account account)
-        {
-            if (!RunningIds(claude).Contains(account.Id)) return false;
-            MessageBox.Show($"\"{account.Name}\" is open. Quit its Claude first (its own icon next to the clock, then Quit).", Program.Title);
-            return true;
-        }
+        private bool IsOpen(ClaudeApp claude, Account account) => RunningIds(claude).Contains(account.Id);
 
         private static ToolStripMenuItem Item(string text, Action action)
         {

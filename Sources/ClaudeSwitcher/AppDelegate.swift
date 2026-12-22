@@ -177,7 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func add() {
         guard noOtherSignIn(than: nil) else { return }
-        let others = store.listed.isEmpty ? "The account you use now stays signed in and is listed as \(store.accounts[0].name)."
+        let others = store.listed.isEmpty ? "The Claude you use now is already included, as \(store.accounts[0].name): add only your other account."
             : "Your other accounts stay signed in."
         guard let name = ask("Add an account", "Name it, for example Work or Private. Claude then opens a new window "
                              + "where you sign in once. " + others, button: "Add", value: "")
@@ -221,20 +221,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func remove(_ sender: NSMenuItem) {
         guard let account = account(sender) else { return }
-        let isOpen = { self.show("“\(account.name)” is open", "Close its Claude first (Manage ▸ \(account.name) ▸ Close Its Claude).") }
-        guard copies.isFree(account) else { return isOpen() }
+        let isOpen = copies.copy(for: account) != nil
         let alert = NSAlert()
         alert.messageText = "Remove “\(account.name)”?"
-        alert.informativeText = "Its data folder on this Mac moves to the Trash: the sign-in, settings, and local Code "
+        alert.informativeText = (isOpen ? "Its Claude is open and closes first, which stops anything it is doing. " : "")
+            + "Its data folder on this Mac moves to the Trash: the sign-in, settings, and local Code "
             + "and Cowork sessions. Chats stored on claude.ai stay there."
-        alert.addButton(withTitle: "Move to Trash").hasDestructiveAction = true
+        alert.addButton(withTitle: isOpen ? "Close and Move to Trash" : "Move to Trash").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
         guard run(alert) == .alertFirstButtonReturn else { return }
-        guard copies.isFree(account) else { return isOpen() }   // it may have been opened while the question was up
-        do {
-            if router.waitingFor?.id == account.id { router.end() }
-            try store.remove(account.id) { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
-        } catch { show("The account wasn’t removed", error.localizedDescription) }
+        // It may have been opened while the question was up; then the answer didn't cover closing it.
+        guard isOpen || copies.isFree(account) else { return notClosed(account) }
+        copies.close(account) { [weak self] closed in
+            guard let self else { return }
+            guard closed else { return notClosed(account) }
+            do {
+                if router.waitingFor?.id == account.id { router.end() }
+                try store.remove(account.id) { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+            } catch { show("The account wasn’t removed", error.localizedDescription) }
+        }
+    }
+
+    private func notClosed(_ account: Account) {
+        show("“\(account.name)” wasn’t removed", "Its Claude is still open. It may be asking something in its window. "
+             + "Close it, then remove the account again.")
     }
 
     /// Open at Login starts out on. Done once, at the first start of an installed copy, so turning it off lasts.

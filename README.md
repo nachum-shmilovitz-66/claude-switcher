@@ -54,7 +54,8 @@ Install the Claude desktop app itself from [claude.com/download](https://claude.
 
 ## Use
 
-1. Click the Claude Switcher icon and choose **Add account**.
+1. Click the Claude Switcher icon and choose **Add account**. The account you already use is included as **Main**, so add
+   only the other one.
 2. Name it, and sign in once in the Claude window that opens.
    - *macOS* asks whether Claude Switcher may control Claude. Click Allow: that is how it passes on the sign-in link.
    - *Windows* asks which app should open the link. Choose Claude Switcher, just once.
@@ -83,8 +84,8 @@ On a Mac with a full menu bar, open Claude Switcher again from Spotlight: its me
 
 ## Remove
 
-Remove accounts first (**Manage ▸ account ▸ Remove**, which moves their data, including the sign-in, to the Trash or
-Recycle Bin). Uninstalling alone leaves that data on the computer. Then delete
+Remove accounts first (**Manage ▸ account ▸ Remove**, which closes their Claude and moves
+their data, including the sign-in, to the Trash or Recycle Bin). Uninstalling alone leaves that data on the computer. Then delete
 the app from Applications, or uninstall it in Windows Settings. On a Mac, the account list and the preferences file named
 in [SECURITY.md](SECURITY.md) stay until you delete them.
 

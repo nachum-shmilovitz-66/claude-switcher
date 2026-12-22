@@ -111,6 +111,25 @@ namespace ClaudeSwitcher
             return folders;
         }
 
+        /// <summary>
+        /// Ends the copies whose data folder matches. Only for an account that is being removed: closing the window
+        /// would leave Claude running next to the clock, and there is no way to ask it to quit.
+        /// </summary>
+        public void End(Func<string?, bool> matches)
+        {
+            foreach (var process in Process.GetProcessesByName("claude"))
+                using (process)
+                {
+                    var arguments = ArgumentsOf(process.Id);
+                    if (arguments == null || !CommandLine.IsMainProcess(arguments) || !matches(CommandLine.DataFolder(arguments))) continue;
+                    _ = process.Handle;   // from here on the id can't pass to another process, so look once more
+                    arguments = ArgumentsOf(process.Id);
+                    if (arguments == null || !matches(CommandLine.DataFolder(arguments))) continue;
+                    process.Kill();
+                    process.WaitForExit(10000);
+                }
+        }
+
         /// <summary>The arguments of a process of this Claude, or null for anything else.</summary>
         private static string[]? ArgumentsOf(int id)
         {
