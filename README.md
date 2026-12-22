@@ -16,7 +16,8 @@ is built on). That is all: no patched app, no copied cookies, no stored password
 
 It is built so that you don't have to trust it blindly:
 
-- **It stores no secrets.** Its only file is a list of account names and folder names. You type your password into
+- **It stores no secrets.** It keeps a list of account names and folder names, and a note that it has turned on Open at
+  Login once. You type your password into
   Claude or your browser, never into this app. It never reads the cookies or tokens in Claude's folders.
 - **It makes no network connections.** No update check, analytics or telemetry.
 - **It needs no administrator rights** to run, and it never changes the Claude app.
@@ -59,6 +60,8 @@ Install the Claude desktop app itself from [claude.com/download](https://claude.
    - *Windows* asks which app should open the link. Choose Claude Switcher, just once.
    - If Claude offers a code by email, you can type that instead; then no link is needed.
 3. From then on, click an account to switch to it. A green dot means it is open.
+
+It opens when you log in. To change that, untick **Open at Login** in its menu (*Open when Windows starts* on Windows).
 
 On a Mac with a full menu bar, open Claude Switcher again from Spotlight: its menu appears at the pointer.
 

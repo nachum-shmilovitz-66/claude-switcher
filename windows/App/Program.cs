@@ -42,6 +42,7 @@ namespace ClaudeSwitcher
                     MessageBox.Show("Claude Switcher is already running. Click its icon next to the clock.", Title);
                     return 0;
                 }
+                Startup.ApplyDefault();
                 Application.Run(new Tray(OpenStore()));
                 GC.KeepAlive(mutex);
             }
@@ -54,7 +55,7 @@ namespace ClaudeSwitcher
             // doesn't have exactly this shape is refused.
             if (args.Length == 3 && args[0] == "--link" && AccountStore.IsValidId(args[1]) && CommandLine.IsSafeLink(args[2]))
                 return PassLink(args[1], args[2]);
-            if (args.Length == 1 && args[0] == "--uninstall") { LinkHandler.Unregister(); Startup.Set(false); return 0; }
+            if (args.Length == 1 && args[0] == "--uninstall") { LinkHandler.Unregister(); Startup.Forget(); return 0; }
             if (args.Length == 1 && args[0] == "--check") return ClaudeApp.Find() == null ? 2 : 0;
             return 1;
         }

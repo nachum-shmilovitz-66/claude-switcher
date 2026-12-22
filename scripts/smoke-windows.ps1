@@ -33,6 +33,8 @@ try {
 
 Start-Process $exe; Start-Sleep 3
 Check 'the app is running' ([bool](Get-Process ClaudeSwitcher -ErrorAction SilentlyContinue))
+$run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+Check 'it opens when Windows starts (on by default after a first install)' ([bool]$run.ClaudeSwitcher)
 @'
 
 Now by hand, with the icon next to the clock:

@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         updateIcon()
+        openAtLoginByDefault()
 
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(appActivated), name: NSWorkspace.didActivateApplicationNotification, object: nil)
@@ -225,6 +226,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if router.waitingFor?.id == account.id { router.end() }
             try store.remove(account.id) { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
         } catch { show("The account wasn’t removed", error.localizedDescription) }
+    }
+
+    /// Open at Login starts out on. Done once, at the first start of an installed copy, so turning it off lasts.
+    private func openAtLoginByDefault() {
+        let done = "OpenAtLoginDefaultApplied"
+        guard Bundle.main.bundlePath.contains("/Applications/"), !UserDefaults.standard.bool(forKey: done) else { return }
+        UserDefaults.standard.set(true, forKey: done)
+        if SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
     }
 
     @objc private func toggleLogin() {
