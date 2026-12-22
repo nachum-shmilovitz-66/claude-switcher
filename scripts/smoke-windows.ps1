@@ -1,0 +1,45 @@
+# Checks a Windows setup on a real Windows PC before it is published. Close nothing; your own Claude is not touched.
+#   powershell -ExecutionPolicy Bypass -File smoke-windows.ps1 .\ClaudeSwitcher-0.1.0-Windows-Setup.exe
+param([Parameter(Mandatory)][string]$Setup)
+$ErrorActionPreference = 'Stop'
+$exe = Join-Path $env:LOCALAPPDATA 'Programs\Claude Switcher\ClaudeSwitcher.exe'
+function Check($name, $ok) { if ($ok) { "ok    $name" } else { throw "FAILED: $name" } }
+function Copies($folder) {
+    @(Get-CimInstance Win32_Process -Filter "Name='claude.exe'" |
+        Where-Object { $_.CommandLine -like "*--user-data-dir=$folder*" -and $_.CommandLine -notlike '*--type=*' })
+}
+
+Start-Process -FilePath (Resolve-Path $Setup) -ArgumentList '/S' -Wait
+Check 'setup installed the app' (Test-Path $exe)
+Check 'the app finds Claude on this PC' ((Start-Process $exe '--check' -Wait -PassThru).ExitCode -eq 0)
+Check 'a link that is not claude:// is refused' ((Start-Process $exe '--link main "https://example.com"' -Wait -PassThru).ExitCode -eq 1)
+
+# What the whole app relies on: Claude starts a separate copy per data folder, and only one per folder.
+$package = Get-AppxPackage Claude | Select-Object -First 1
+$claude = if ($package) { Join-Path $package.InstallLocation 'app\Claude.exe' } else { Join-Path $env:LOCALAPPDATA 'AnthropicClaude\claude.exe' }
+$folder = Join-Path $env:APPDATA ('SwitcherSmoke-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory $folder | Out-Null
+try {
+    Start-Process $claude "`"--user-data-dir=$folder`""; Start-Sleep 10
+    Check 'Claude starts a copy with its own data folder' ((Copies $folder).Count -eq 1)
+    Start-Process $claude "`"--user-data-dir=$folder`""; Start-Sleep 6
+    Check 'a second start does not add a copy' ((Copies $folder).Count -eq 1)
+} finally {
+    Copies $folder | ForEach-Object { taskkill /PID $_.ProcessId /T /F | Out-Null }
+    Start-Sleep 2
+    $packaged = Join-Path $env:LOCALAPPDATA "Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\$(Split-Path $folder -Leaf)"
+    Remove-Item $folder, $packaged -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Start-Process $exe; Start-Sleep 3
+Check 'the app is running' ([bool](Get-Process ClaudeSwitcher -ErrorAction SilentlyContinue))
+@'
+
+Now by hand, with the icon next to the clock:
+  1. Your account shows a green dot while Claude is open, and clicking it brings Claude to the front.
+  2. Add account: a second Claude opens at the sign-in page. Sign in with the browser; when Windows asks, choose
+     Claude Switcher. The new account is signed in, and the first one still is.
+  3. Clicking the accounts switches between them.
+  4. Win+R, claude://claude.ai/new : it opens in the main account, without a question.
+  5. Quit the added Claude and remove the account. Then uninstall Claude Switcher in Settings.
+'@

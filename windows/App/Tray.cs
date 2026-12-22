@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Windows.Forms;
+using ClaudeSwitcher.Core;
+using Microsoft.VisualBasic.FileIO;
+
+namespace ClaudeSwitcher
+{
+    /// <summary>The icon next to the clock and its menu.</summary>
+    internal sealed class Tray : ApplicationContext
+    {
+        private readonly AccountStore store;
+        private readonly NotifyIcon icon;
+        private readonly ContextMenuStrip menu = new ContextMenuStrip();
+        private readonly Timer timer = new Timer { Interval = 2000 };
+        private Account? signingIn;
+
+        public Tray(AccountStore store)
+        {
+            this.store = store;
+            LinkHandler.Unregister();   // left over if the app was killed during a sign-in
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.ico"))
+                icon = new NotifyIcon { Icon = new Icon(stream, SystemInformation.SmallIconSize), Text = "Switch Claude accounts", ContextMenuStrip = menu, Visible = true };
+            // The menu opens on a left click too, like the menu bar icon on a Mac.
+            icon.MouseUp += (s, e) =>
+            {
+                if (e.Button == MouseButtons.Left)
+                    typeof(NotifyIcon).GetMethod("ShowContextMenu", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(icon, null);
+            };
+            menu.Opening += (s, e) => { Try(Fill); e.Cancel = false; };
+            timer.Tick += (s, e) => { if (!LinkHandler.IsActive) Try(EndSignIn); };
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { EndSignIn(); icon.Visible = false; icon.Dispose(); menu.Dispose(); timer.Dispose(); }
+            base.Dispose(disposing);
+        }
+
+        private void Fill()
+        {
+            menu.Items.Clear();
+            var claude = ClaudeApp.Find();
+            if (claude == null)
+                menu.Items.Add(new ToolStripMenuItem("Claude isn't installed") { Enabled = false });
+            else
+            {
+                var running = RunningIds(claude);
+                foreach (var account in store.Accounts)
+                {
+                    var isOpen = running.Contains(account.Id);
+                    var item = Item(Escape(account.Name), () => claude.Open(store.FolderOf(account), null));
+                    item.Image = Dot(isOpen);
+                    item.ToolTipText = isOpen ? "Open. Click to switch to it." : "Not open. Click to start it.";
+                    menu.Items.Add(item);
+                }
+                menu.Items.Add(new ToolStripSeparator());
+                if (signingIn != null)
+                {
+                    menu.Items.Add(new ToolStripMenuItem($"Waiting for the browser sign-in of \"{Escape(signingIn.Name)}\"") { Enabled = false });
+                    menu.Items.Add(Item("Stop waiting", EndSignIn));
+                    menu.Items.Add(new ToolStripSeparator());
+                }
+                menu.Items.Add(Item("Add account...", () => Add(claude)));
+                var manage = new ToolStripMenuItem("Manage");
+                foreach (var account in store.Accounts) manage.DropDownItems.Add(ManageItem(claude, account));
+                menu.Items.Add(manage);
+            }
+            menu.Items.Add(new ToolStripSeparator());
+            var startup = Item("Open when Windows starts", () => Startup.Set(!Startup.IsOn));
+            startup.Checked = Startup.IsOn;
+            menu.Items.Add(startup);
+            menu.Items.Add(Item("About", () => MessageBox.Show(
+                $"Claude Switcher {Program.Version}\nBy Shmilovitz\n\nNot made by or affiliated with Anthropic.", Program.Title)));
+            menu.Items.Add(Item("Quit Claude Switcher", ExitThread));
+        }
+
+        private ToolStripMenuItem ManageItem(ClaudeApp claude, Account account)
+        {
+            var entry = new ToolStripMenuItem(Escape(account.Name));
+            entry.DropDownItems.Add(Item("Rename...", () =>
+            {
+                var name = NameDialog.Ask("Rename account", "New name:", "Rename", account.Name);
+                if (name != null) store.Rename(account.Id, name);
+            }));
+            if (account.IsMain) return entry;   // Windows already gives sign-in links to the main account
+            entry.DropDownItems.Add(Item("Sign in with the browser...", () => SignIn(claude, account)));
+            entry.DropDownItems.Add(Item("Show data folder", () => OpenFolder(account)));
+            entry.DropDownItems.Add(new ToolStripSeparator());
+            entry.DropDownItems.Add(Item("Remove...", () => Remove(claude, account)));
+            return entry;
+        }
+
+        private HashSet<string> RunningIds(ClaudeApp claude) =>
+            new HashSet<string>(claude.RunningFolders().Select(f => store.FindByFolder(f)?.Id).Where(id => id != null).Select(id => id!));
+
+        private void Add(ClaudeApp claude)
+        {
+            if (!NoOtherSignIn(null)) return;
+            var name = NameDialog.Ask("Add an account", "Name it, for example Work or Private. Claude then opens a new window where "
+                + "you sign in once. Your other accounts stay signed in.", "Add", "");
+            if (name != null) SignIn(claude, store.Add(name));
+        }
+
+        /// <summary>One sign-in at a time: a link doesn't say which account it is for.</summary>
+        private bool NoOtherSignIn(Account? account)
+        {
+            if (signingIn == null || signingIn.Id == account?.Id) return true;
+            Program.Warn($"\"{signingIn.Name}\" is still signing in. Finish that first, or choose Stop waiting in the menu.");
+            return false;
+        }
+
+        private void SignIn(ClaudeApp claude, Account account)
+        {
+            if (!NoOtherSignIn(account)) return;
+            claude.Open(store.FolderOf(account), null);
+            LinkHandler.Register(account);
+            signingIn = account;
+            timer.Start();
+            if (LinkHandler.HasFixedChoice)
+                Program.Warn("Windows is set to open Claude links with one fixed app, so the browser sign-in would reach your main "
+                    + "account. Sign in with the code from Claude's email instead, or choose Claude Switcher for the CLAUDE link type "
+                    + "under Settings > Apps > Default apps, and change it back afterwards.");
+            else
+                icon.ShowBalloonTip(10000, "Sign in to " + account.Name,
+                    "After the browser sign-in, Windows asks which app opens the link: choose Claude Switcher, just once.", ToolTipIcon.Info);
+        }
+
+        private void EndSignIn()
+        {
+            timer.Stop();
+            if (signingIn == null) return;
+            signingIn = null;
+            LinkHandler.Unregister();
+        }
+
+        private void OpenFolder(Account account)
+        {
+            var folder = store.ExistingFolders(account).LastOrDefault() ?? throw new DirectoryNotFoundException("The account has no data yet.");
+            using (Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })) { }
+        }
+
+        private void Remove(ClaudeApp claude, Account account)
+        {
+            if (IsOpen(claude, account)) return;
+            if (MessageBox.Show($"Remove \"{account.Name}\"?\n\nIts data on this PC moves to the Recycle Bin: the sign-in, settings, "
+                    + "and local Code and Cowork sessions. If it is too big for the Recycle Bin, Windows asks before deleting it for "
+                    + "good. Chats stored on claude.ai stay there.", Program.Title,
+                    MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
+            if (IsOpen(claude, account)) return;   // it may have been opened while the question was up
+            if (signingIn?.Id == account.Id) EndSignIn();
+            // AllDialogs: without it, Windows deletes a folder that doesn't fit the Recycle Bin and doesn't say so.
+            store.Remove(account.Id, folder => FileSystem.DeleteDirectory(
+                folder, UIOption.AllDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException));
+        }
+
+        private bool IsOpen(ClaudeApp claude, Account account)
+        {
+            if (!RunningIds(claude).Contains(account.Id)) return false;
+            MessageBox.Show($"\"{account.Name}\" is open. Quit its Claude first (its own icon next to the clock, then Quit).", Program.Title);
+            return true;
+        }
+
+        private static ToolStripMenuItem Item(string text, Action action)
+        {
+            var item = new ToolStripMenuItem(text);
+            item.Click += (s, e) => Try(action);
+            return item;
+        }
+
+        private static void Try(Action action)
+        {
+            try { action(); }
+            catch (OperationCanceledException) { }   // the user said no in a Windows dialog
+            catch (Exception error) when (!(error is OutOfMemoryException)) { Program.Warn(error.Message); }
+        }
+
+        /// <summary>In a menu "&amp;" marks a shortcut letter; account names are shown as they are.</summary>
+        private static string Escape(string name) => name.Replace("&", "&&");
+
+        private static Bitmap Dot(bool isOpen)
+        {
+            var image = new Bitmap(16, 16);
+            using (var graphics = Graphics.FromImage(image))
+            using (var brush = new SolidBrush(Color.FromArgb(0x24, 0x8A, 0x3D)))
+            {
+                graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                if (isOpen) graphics.FillEllipse(brush, 4, 4, 8, 8); else graphics.DrawEllipse(Pens.Gray, 4, 4, 8, 8);
+            }
+            return image;
+        }
+    }
+}
