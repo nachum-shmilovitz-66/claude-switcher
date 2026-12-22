@@ -48,6 +48,9 @@ SectionEnd
 Section "Uninstall"
   !insertmacro CloseApp
   ExecWait '"$INSTDIR\ClaudeSwitcher.exe" --uninstall'
+  ; Again here, in case the app could not run.
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "ClaudeSwitcher"
+  DeleteRegKey HKCU "Software\Shmilovitz\ClaudeSwitcherSettings"
   Delete "$INSTDIR\ClaudeSwitcher.exe"
   Delete "$INSTDIR\ClaudeSwitcher.exe.config"
   Delete "$INSTDIR\Uninstall.exe"

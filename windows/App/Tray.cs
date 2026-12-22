@@ -75,7 +75,7 @@ namespace ClaudeSwitcher
                 }
             }
             menu.Items.Add(new ToolStripSeparator());
-            var startup = Item("Open when Windows starts", () => Startup.Set(!Startup.IsOn));
+            var startup = Item("Open when Windows starts", () => Startup.Choose(!Startup.IsOn));
             startup.Checked = Startup.IsOn;
             menu.Items.Add(startup);
             menu.Items.Add(Item("About", () => MessageBox.Show(
@@ -106,7 +106,7 @@ namespace ClaudeSwitcher
         {
             if (!NoOtherSignIn(null)) return;
             var others = store.Listed.Count > 0 ? "Your other accounts stay signed in."
-                : "The account you use now stays signed in and is listed as Main.";
+                : $"The account you use now stays signed in and is listed as {store.Accounts[0].Name}.";
             var name = NameDialog.Ask("Add an account", "Name it, for example Work or Private. Claude then opens a new window where "
                 + "you sign in once. " + others, "Add", "");
             if (name != null) SignIn(claude, store.Add(name));

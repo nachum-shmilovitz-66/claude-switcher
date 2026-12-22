@@ -6,17 +6,19 @@
 |---|---|---|
 | Account names and folder names | `~/Library/Application Support/ClaudeSwitcher/accounts.json` | `%APPDATA%\ClaudeSwitcher\accounts.json` |
 | Claude's data, one folder per added account | `~/Library/Application Support/ClaudeSwitcher/<name>/` | `%APPDATA%\ClaudeSwitcher-<name>\` and, for the packaged Claude, `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\ClaudeSwitcher-<name>\` |
-| A note that Open at Login was turned on once | `~/Library/Preferences/com.shmilovitz.claudeswitcher.plist` | Registry: `HKCU\Software\Shmilovitz\ClaudeSwitcherSettings` |
+| A note that Open at Login has been decided | `~/Library/Preferences/com.shmilovitz.claudeswitcher.plist` | Registry: `HKCU\Software\Shmilovitz\ClaudeSwitcherSettings` |
+| Open at Login itself | macOS' own list of login items | Registry: `ClaudeSwitcher` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
+| Only during a sign-in | macOS' own setting for which app opens `claude://` | Registry, under `HKCU\Software`: `Classes\ClaudeSwitcher.SignInLink`, `Shmilovitz\ClaudeSwitcher`, and a value in `RegisteredApplications` |
 
-The app writes the first and the last. The folders are written by Claude and hold what Claude always stores: its sign-in,
-encrypted by Claude with a key in the macOS Keychain or Windows' own data protection, and local sessions. The switcher
-creates the folder, passes its path to Claude, and moves it to the Trash or Recycle Bin when you remove the account.
+The app writes all of these except the content of the account folders. That is written by Claude and is what Claude
+always stores: its sign-in, encrypted by Claude with a key in the macOS Keychain or Windows' own data protection, and
+local sessions. The switcher creates the folder, passes its path to Claude, and moves it to the Trash or Recycle Bin when you remove the account.
 On macOS the folders are readable by your user only; on Windows they have the normal protection of your user profile.
 
 There is no password, token, cookie or API key in this repository, in the app, or in anything it writes.
 
-An installed copy turns on Open at Login at its first start, and never again after that. You can turn it off in its menu,
-or in System Settings (macOS) or Task Manager (Windows).
+An installed copy turns on Open at Login once, at its first start (0.1.1 or later), and never again after that. You can
+turn it off in its menu, or in System Settings (macOS) or Task Manager (Windows).
 
 ## The sign-in link
 
@@ -48,7 +50,8 @@ for a moment, as it is for every app that Windows opens a link with, so other pr
 
 - No network code: `grep -rnE "URLSession|Network|HttpClient|WebClient|Socket" Sources windows/App windows/Core`
 - Where links go: `Sources/ClaudeSwitcher/SignInRouter.swift`, `windows/App/LinkHandler.cs`
-- What is stored: `Sources/SwitcherCore/AccountStore.swift`, `windows/Core/AccountStore.cs`
+- What is stored: `Sources/SwitcherCore/AccountStore.swift`, `Sources/ClaudeSwitcher/AppDelegate.swift`,
+  `windows/Core/AccountStore.cs`, `windows/App/Startup.cs`
 - Tests: `swift test` and `dotnet run --project windows/Tests`
 
 ## Report a problem

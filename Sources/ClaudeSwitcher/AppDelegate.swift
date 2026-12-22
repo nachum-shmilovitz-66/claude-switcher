@@ -76,6 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard copies.appURL != nil else {
             menu.addItem(label("Claude isn’t installed on this Mac"))
             menu.addItem(.separator())
+            menu.addItem(loginItem())
             menu.addItem(item("Quit Claude Switcher", #selector(quit), key: "q"))
             return
         }
@@ -101,11 +102,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(manage)
         }
         menu.addItem(.separator())
-        let login = item("Open at Login", #selector(toggleLogin))
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(login)
+        menu.addItem(loginItem())
         menu.addItem(item("About Claude Switcher", #selector(about)))
         menu.addItem(item("Quit Claude Switcher", #selector(quit), key: "q"))
+    }
+
+    private func loginItem() -> NSMenuItem {
+        let login = item("Open at Login", #selector(toggleLogin))
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        return login
     }
 
     private func manageMenu(_ runningIDs: Set<String>) -> NSMenu {
@@ -172,7 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func add() {
         guard noOtherSignIn(than: nil) else { return }
-        let others = store.listed.isEmpty ? "The account you use now stays signed in and is listed as Main."
+        let others = store.listed.isEmpty ? "The account you use now stays signed in and is listed as \(store.accounts[0].name)."
             : "Your other accounts stay signed in."
         guard let name = ask("Add an account", "Name it, for example Work or Private. Claude then opens a new window "
                              + "where you sign in once. " + others, button: "Add", value: "")
@@ -234,13 +239,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Open at Login starts out on. Done once, at the first start of an installed copy, so turning it off lasts.
     private func openAtLoginByDefault() {
-        let done = "OpenAtLoginDefaultApplied"
-        guard Bundle.main.bundlePath.contains("/Applications/"), !UserDefaults.standard.bool(forKey: done) else { return }
-        UserDefaults.standard.set(true, forKey: done)
+        guard Bundle.main.bundlePath.contains("/Applications/"),
+              !UserDefaults.standard.bool(forKey: Self.loginDecided) else { return }
+        UserDefaults.standard.set(true, forKey: Self.loginDecided)
         if SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
     }
 
+    private static let loginDecided = "OpenAtLoginDefaultApplied"
+
     @objc private func toggleLogin() {
+        UserDefaults.standard.set(true, forKey: Self.loginDecided)
+        // Turned off in System Settings: only the user can turn it on again, there.
+        if SMAppService.mainApp.status == .requiresApproval { return SMAppService.openSystemSettingsLoginItems() }
         do {
             if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
             else { try SMAppService.mainApp.register() }

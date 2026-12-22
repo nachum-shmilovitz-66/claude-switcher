@@ -21,7 +21,7 @@ It is built so that you don't have to trust it blindly:
   Claude or your browser, never into this app. It never reads the cookies or tokens in Claude's folders.
 - **It makes no network connections.** No update check, analytics or telemetry.
 - **It needs no administrator rights** to run, and it never changes the Claude app.
-- **It is small.** Under 900 lines of code per platform, with no third-party libraries inside. Read it, then build it
+- **It is small.** About 900 lines of code per platform, with no third-party libraries inside. Read it, then build it
   yourself.
 
 One part does touch your sign-in, and you should know about it: when you sign in through the browser, the browser sends
@@ -62,7 +62,8 @@ Install the Claude desktop app itself from [claude.com/download](https://claude.
 3. From then on, click an account to switch to it. **Main** is the account you already used; nothing about it changes. A
    green dot means an account is open.
 
-It opens when you log in. To change that, untick **Open at Login** in its menu (*Open when Windows starts* on Windows).
+Once installed, it opens when you log in. To change that, untick **Open at Login** in its menu (*Open when Windows
+starts* on Windows).
 
 On a Mac with a full menu bar, open Claude Switcher again from Spotlight: its menu appears at the pointer.
 
@@ -84,7 +85,8 @@ On a Mac with a full menu bar, open Claude Switcher again from Spotlight: its me
 
 Remove accounts first (**Manage ▸ account ▸ Remove**, which moves their data, including the sign-in, to the Trash or
 Recycle Bin). Uninstalling alone leaves that data on the computer. Then delete
-the app from Applications, or uninstall it in Windows Settings.
+the app from Applications, or uninstall it in Windows Settings. On a Mac, the account list and the preferences file named
+in [SECURITY.md](SECURITY.md) stay until you delete them.
 
 ## License
 
