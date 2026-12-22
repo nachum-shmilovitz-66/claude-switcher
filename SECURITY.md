@@ -37,7 +37,8 @@ for a moment, as it is for every app that Windows opens a link with, so other pr
 - A web page can open a `claude://` link during a sign-in, and it goes to the account you are signing in to. That is
   also true for Claude without this app. Start a sign-in only when you mean to, and check the account in Claude after.
 - Uninstalling does not delete the accounts' data. Remove the accounts in the app first.
-- The Windows setup is not code-signed. Compare its SHA-256 with `SHA256SUMS`, or build it yourself.
+- The Windows version is not released and has not been tried on a real Windows PC. What this page says about it
+  describes the code.
 
 ## Check it yourself
 

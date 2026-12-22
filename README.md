@@ -1,7 +1,8 @@
 # Claude Switcher
 
 Switch between your Claude desktop accounts, for example work and private, without signing out. Each account keeps its
-own window and stays signed in. For macOS (menu bar) and Windows (next to the clock).
+own window and stays signed in. For macOS (menu bar). A Windows version is in the
+code, but not released yet.
 
 > Independent project. Not made by, affiliated with, or endorsed by Anthropic. "Claude" is Anthropic's trademark.
 
@@ -38,9 +39,9 @@ cd claude-switcher
 scripts/build-app.sh --install
 ```
 
-**Windows 10 or 11:** get the setup from [Releases](../../releases). It installs for your user only. It isn't
-code-signed, so SmartScreen warns the first time; compare the file with `SHA256SUMS` in the release. To build the app
-yourself, with the [.NET SDK](https://dotnet.microsoft.com/download):
+**Windows 10 or 11:** there is no download yet. The Windows version is written and its unit tests pass, but it has not
+been tried on a real Windows PC ([#1](../../issues/1)). If you want to try it, build it with the
+[.NET SDK](https://dotnet.microsoft.com/download):
 
 ```bash
 dotnet build windows/App -c Release
@@ -71,6 +72,9 @@ On a Mac with a full menu bar, open Claude Switcher again from Spotlight: its me
 - Each account that uses Cowork downloads its own virtual machine, several gigabytes.
 - `--user-data-dir` isn't a documented Claude feature, so a Claude update could break this app.
 - Use it for accounts that are yours, and follow your employer's rules and Anthropic's terms for them.
+
+- **0.1.0 is a first version.** Adding, switching, closing and removing accounts are tested. A complete browser sign-in
+  of a second account isn't yet. If something goes wrong there, please [open an issue](../../issues).
 
 ## Remove
 
