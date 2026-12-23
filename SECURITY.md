@@ -7,6 +7,7 @@
 | Account names and folder names | `~/Library/Application Support/ClaudeSwitcher/accounts.json` | `%APPDATA%\ClaudeSwitcher\accounts.json` |
 | Claude's data, one folder per added account | `~/Library/Application Support/ClaudeSwitcher/<name>/` | `%APPDATA%\ClaudeSwitcher-<name>\` and, for the packaged Claude, `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\ClaudeSwitcher-<name>\` |
 | A note that Open at Login has been decided | `~/Library/Preferences/com.shmilovitz.claudeswitcher.plist` | Registry: `HKCU\Software\Shmilovitz\ClaudeSwitcherSettings` |
+| Whether to check for updates, once you change it, and the newest version you were told about | the same `.plist` | the same registry key |
 | Open at Login itself | macOS' own list of login items | Registry: `ClaudeSwitcher` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | Only during a sign-in | macOS' own setting for which app opens `claude://` | Registry, under `HKCU\Software`: `Classes\ClaudeSwitcher.SignInLink`, `Shmilovitz\ClaudeSwitcher`, and a value in `RegisteredApplications` |
 
@@ -36,6 +37,23 @@ most 10 minutes, Claude Switcher takes `claude://` links:
 The app never writes links to disk and never logs them. On Windows the link is part of a command line
 for a moment, as it is for every app that Windows opens a link with, so other programs of the same user could see it.
 
+## The update check
+
+This is the only network request the app makes. At start and once a day, or when you choose *Check for updates*, it asks
+`https://api.github.com/repos/nachum-shmilovitz-66/claude-switcher/releases?per_page=30` for the releases of this project.
+If there was no usable answer, it tries again about every 15 minutes.
+
+- **What it sends:** the request itself and the name `ClaudeSwitcher`. No version, account names, identifiers or cookies.
+  GitHub sees your internet address and the time, as with any request.
+- **What it does with the answer:** it compares version numbers and, when there is a newer one, offers to open that
+  release's page in your browser. Only the version number in that page's address comes from the answer, and only digits
+  and dots are accepted. The app never downloads or installs anything, and it doesn't follow redirects.
+- **Turn it off:** untick *Check for updates automatically* in the menu. To turn it off before the first start, run
+  `defaults write com.shmilovitz.claudeswitcher CheckForUpdates -bool NO` (macOS), or set the DWORD `CheckForUpdates` to
+  0 under `HKCU\Software\Shmilovitz\ClaudeSwitcherSettings` (Windows).
+
+Versions up to 0.1.2 made no network requests.
+
 ## What it does not protect against
 
 - Malware running as your user can read Claude's folders, with or without this app.
@@ -48,10 +66,12 @@ for a moment, as it is for every app that Windows opens a link with, so other pr
 
 ## Check it yourself
 
-- No network code: `grep -rnE "URLSession|Network|HttpClient|WebClient|Socket" Sources windows/App windows/Core`
+- The only network code is in the two `UpdateChecker` files:
+  `grep -rlE "URLSession|Network|HttpClient|WebClient|WebRequest|Socket" Sources windows/App windows/Core --include="*.swift" --include="*.cs"`
 - Where links go: `Sources/ClaudeSwitcher/SignInRouter.swift`, `windows/App/LinkHandler.cs`
 - What is stored: `Sources/SwitcherCore/AccountStore.swift`, `Sources/ClaudeSwitcher/AppDelegate.swift`,
-  `windows/Core/AccountStore.cs`, `windows/App/Startup.cs`
+  `Sources/ClaudeSwitcher/UpdateChecker.swift`, `windows/Core/AccountStore.cs`, `windows/App/Startup.cs`,
+  `windows/App/UpdateChecker.cs`
 - Tests: `swift test` and `dotnet run --project windows/Tests`
 
 ## Report a problem

@@ -143,6 +143,66 @@ final class ProcessArgumentsTests: XCTestCase {
     }
 }
 
+final class ReleaseCheckTests: XCTestCase {
+    private let mac = "ClaudeSwitcher-x-macOS.pkg", windows = "ClaudeSwitcher-x-Windows-Setup.exe"
+
+    private func release(_ tag: String, _ files: [String], draft: Bool = false, prerelease: Bool = false) -> [String: Any] {
+        ["tag_name": tag, "draft": draft, "prerelease": prerelease, "html_url": "https://evil.example",
+         "assets": files.map { ["name": $0, "size": 1] }]
+    }
+
+    private func read(_ releases: [[String: Any]], current: String = "0.1.9", status: Int = 200) -> ReleaseCheck.Answer? {
+        ReleaseCheck.read(status: status, body: try! JSONSerialization.data(withJSONObject: releases), current: current,
+                          fileEnding: "-macOS.pkg")
+    }
+
+    private func read(_ tag: String, current: String = "0.1.9", status: Int = 200) -> ReleaseCheck.Answer? {
+        read([release(tag, [mac])], current: current, status: status)
+    }
+
+    func testComparesVersionsAsNumbers() {
+        XCTAssertEqual(read("v0.1.10"), .newer("0.1.10"))
+        XCTAssertEqual(read("v1.0.0"), .newer("1.0.0"))
+        XCTAssertEqual(read("v0.1.9"), .upToDate)
+        XCTAssertEqual(read("v0.1.2"), .upToDate)
+    }
+
+    func testOnlyReleasesWithAFileForThisSystemCount() {
+        XCTAssertEqual(read([release("v0.2.0", [windows])]), .upToDate)
+        XCTAssertEqual(read([release("v0.3.1", [windows]), release("v0.2.0", [mac]), release("v0.3.0", [mac, windows])]), .newer("0.3.0"))
+    }
+
+    func testDraftsAndPrereleasesDoNotCount() {
+        XCTAssertEqual(read([release("v0.3.0", [mac], draft: true), release("v0.2.0", [mac], prerelease: true),
+                             release("v0.1.9", [mac])]), .upToDate)
+    }
+
+    func testAFailedCheckIsNotUpToDate() {
+        XCTAssertNil(read("v0.1.9", status: 403))
+        XCTAssertNil(read("v0.1.9", status: 301))
+        XCTAssertNil(read("latest"))
+        XCTAssertNil(read("v0.1.9", current: ""))
+        XCTAssertNil(read([]))
+        XCTAssertNil(ReleaseCheck.read(status: 200, body: Data("<html>".utf8), current: "0.1.9", fileEnding: "-macOS.pkg"))
+    }
+
+    func testOnlyOpensThisProjectsReleasePages() {
+        XCTAssertEqual(ReleaseCheck.page(of: "0.2.0")?.absoluteString,
+                       "https://github.com/nachum-shmilovitz-66/claude-switcher/releases/tag/v0.2.0")
+        for bad in ["", "0.2", "0.2.0/../../x", "0.2.0-beta", "0.2.0.1", "٠.٢.٠", "0..1", "1234567.0.0"] {
+            XCTAssertNil(ReleaseCheck.page(of: bad), bad)
+        }
+    }
+
+    func testChecksOnceADayCountedFromTheLastAnswer() {
+        let now = Date()
+        XCTAssertTrue(ReleaseCheck.isDue(lastAnswer: nil, now: now))
+        XCTAssertFalse(ReleaseCheck.isDue(lastAnswer: now.addingTimeInterval(-23 * 3600), now: now))
+        XCTAssertTrue(ReleaseCheck.isDue(lastAnswer: now.addingTimeInterval(-24 * 3600), now: now))
+        XCTAssertTrue(ReleaseCheck.isDue(lastAnswer: now.addingTimeInterval(3600), now: now))
+    }
+}
+
 final class SignInLinkTests: XCTestCase {
     private func finishes(_ link: String) -> Bool { SignInLink.finishesSignIn(URL(string: link)!) }
 

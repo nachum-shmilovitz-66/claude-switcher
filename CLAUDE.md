@@ -14,7 +14,9 @@ systems, or private paths in files or commits.
   Anthropic; on Windows only to the installed Claude, after `CommandLine.IsSafeLink`.
 - Outside a sign-in, Claude is the `claude://` handler (`SignInRouter.applyHandler`, `LinkHandler.Unregister`).
 - Main is Claude's own folder: never moved, removed or started with a switch.
-- No network code. Keep `README.md` and `SECURITY.md` true when behaviour changes.
+- One network request only: the update check (`UpdateChecker` on both platforms, answers read in `ReleaseCheck`). It
+  can be turned off, sends nothing about the user or the accounts, and never downloads anything. Add no other network
+  code. Keep `README.md` and `SECURITY.md` true when behaviour changes.
 - Testing: don't quit a Claude the user is working in. Add a throwaway account, then remove it.
 
 ## Commands

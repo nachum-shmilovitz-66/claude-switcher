@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var router: SignInRouter!
     private var statusItem: NSStatusItem!
     private let menu = NSMenu()
+    private let updates = UpdateChecker()
     private var lastUsedID: String?
     /// Accounts whose Claude is closing so that they can be removed.
     private var removing = Set<String>()
@@ -32,6 +33,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.autoenablesItems = false
         updateIcon()
         openAtLoginByDefault()
+        updates.notify = { [weak self] in
+            self?.whenIdle {
+                // Not over another question, and not while a sign-in is under way.
+                guard let self, let version = self.updates.unshown, self.router.waitingFor == nil, NSApp.modalWindow == nil
+                else { return }
+                self.offer(version)
+            }
+        }
+        updates.start()
 
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(appActivated), name: NSWorkspace.didActivateApplicationNotification, object: nil)
@@ -78,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard copies.appURL != nil else {
             menu.addItem(label("Claude isn’t installed on this Mac"))
             menu.addItem(.separator())
-            menu.addItem(loginItem())
+            addSettings()
             menu.addItem(item("Quit Claude Switcher", #selector(quit), key: "q"))
             return
         }
@@ -108,15 +118,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(manage)
         }
         menu.addItem(.separator())
-        menu.addItem(loginItem())
+        addSettings()
         menu.addItem(item("About Claude Switcher", #selector(about)))
         menu.addItem(item("Quit Claude Switcher", #selector(quit), key: "q"))
     }
 
-    private func loginItem() -> NSMenuItem {
+    private func addSettings() {
         let login = item("Open at Login", #selector(toggleLogin))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        return login
+        menu.addItem(login)
+        let automatic = item("Check for Updates Automatically", #selector(toggleUpdates))
+        automatic.state = updates.isOn ? .on : .off
+        menu.addItem(automatic)
+        if let newer = updates.newer {
+            menu.addItem(item("Claude Switcher \(newer) Is Available…", #selector(offerNewer)))
+        }
+        menu.addItem(item(updates.isChecking ? "Checking for Updates…" : "Check for Updates…",
+                          #selector(checkForUpdates), enabled: !updates.isChecking))
     }
 
     private func manageMenu(_ runningIDs: Set<String>) -> NSMenu {
@@ -273,6 +291,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
             else { try SMAppService.mainApp.register() }
         } catch { show("Open at Login didn’t change", error.localizedDescription) }
+    }
+
+    @objc private func toggleUpdates() { updates.isOn.toggle() }
+
+    @objc private func offerNewer() { if let newer = updates.newer { offer(newer) } }
+
+    @objc private func checkForUpdates() {
+        updates.check { [weak self] outcome in
+            self?.whenIdle {
+                switch outcome {
+                case .upToDate:
+                    self?.show("Claude Switcher is up to date", "There is no newer version for the Mac. You have \(UpdateChecker.version).")
+                case .newer(let version): self?.offer(version)
+                case .failed(let reason): self?.show("Couldn’t check for updates", reason)
+                }
+            }
+        }
+    }
+
+    /// Runs once no menu is open. A dialog shown from a block on the main queue would hold up everything else there.
+    private func whenIdle(_ block: @escaping () -> Void) { RunLoop.main.perform(inModes: [.default], block: block) }
+
+    private func offer(_ version: String) {
+        updates.markShown(version)
+        let alert = NSAlert()
+        alert.messageText = "Claude Switcher \(version) is available"
+        alert.informativeText = "You have \(UpdateChecker.version). The release page says what is new and has the download."
+        alert.addButton(withTitle: "Open Release Page")
+        alert.addButton(withTitle: "Later")
+        guard run(alert) == .alertFirstButtonReturn, let page = ReleaseCheck.page(of: version) else { return }
+        NSWorkspace.shared.open(page)
     }
 
     @objc private func about() {

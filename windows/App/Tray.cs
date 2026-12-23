@@ -18,7 +18,10 @@ namespace ClaudeSwitcher
         private readonly NotifyIcon icon;
         private readonly ContextMenuStrip menu = new ContextMenuStrip();
         private readonly Timer timer = new Timer { Interval = 2000 };
+        private readonly UpdateChecker updates;
         private Account? signingIn;
+        private bool offering;
+        private static int busy;   // actions under way, which may have a dialog open
 
         public Tray(AccountStore store)
         {
@@ -34,11 +37,15 @@ namespace ClaudeSwitcher
             };
             menu.Opening += (s, e) => { Try(Fill); e.Cancel = false; };
             timer.Tick += (s, e) => { if (!LinkHandler.IsActive) Try(EndSignIn); };
+            updates = new UpdateChecker(version =>
+            {
+                if (signingIn == null && busy == 0) Try(() => Offer(version));   // not over a dialog or a sign-in
+            });
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { EndSignIn(); icon.Visible = false; icon.Dispose(); menu.Dispose(); timer.Dispose(); }
+            if (disposing) { EndSignIn(); icon.Visible = false; icon.Dispose(); menu.Dispose(); timer.Dispose(); updates.Dispose(); }
             base.Dispose(disposing);
         }
 
@@ -78,6 +85,13 @@ namespace ClaudeSwitcher
             var startup = Item("Open when Windows starts", () => Startup.Choose(!Startup.IsOn));
             startup.Checked = Startup.IsOn;
             menu.Items.Add(startup);
+            var automatic = Item("Check for updates automatically", () => updates.Choose(!updates.IsOn));
+            automatic.Checked = updates.IsOn;
+            menu.Items.Add(automatic);
+            if (updates.Newer is string newer) menu.Items.Add(Item($"Claude Switcher {newer} is available...", () => Offer(newer)));
+            var check = Item(updates.IsChecking ? "Checking for updates..." : "Check for updates...", CheckForUpdates);
+            check.Enabled = !updates.IsChecking;
+            menu.Items.Add(check);
             menu.Items.Add(Item("About", () => MessageBox.Show(
                 $"Claude Switcher {Program.Version}\nBy Shmilovitz\n\nNot made by or affiliated with Anthropic.", Program.Title)));
             menu.Items.Add(Item("Quit Claude Switcher", ExitThread));
@@ -177,6 +191,32 @@ namespace ClaudeSwitcher
 
         private bool IsOpen(ClaudeApp claude, Account account) => RunningIds(claude).Contains(account.Id);
 
+        private async void CheckForUpdates()
+        {
+            var problem = await updates.Check();
+            Try(() =>
+            {
+                if (problem != null) Program.Warn("Couldn't check for updates.\n\n" + problem);
+                else if (updates.Newer is string version) Offer(version);
+                else MessageBox.Show($"Claude Switcher is up to date.\n\nThere is no newer version for Windows. You have {Program.Version}.", Program.Title);
+            });
+        }
+
+        private void Offer(string version)
+        {
+            if (offering) return;
+            offering = true;
+            try
+            {
+                updates.MarkShown(version);
+                if (MessageBox.Show($"Claude Switcher {version} is available. You have {Program.Version}.\n\nThe release page says what is new "
+                        + "and has the download. Open it?", Program.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
+                if (ReleaseCheck.PageOf(version) is string page)
+                    using (Process.Start(new ProcessStartInfo(page) { UseShellExecute = true })) { }
+            }
+            finally { offering = false; }
+        }
+
         private static ToolStripMenuItem Item(string text, Action action)
         {
             var item = new ToolStripMenuItem(text);
@@ -186,9 +226,11 @@ namespace ClaudeSwitcher
 
         private static void Try(Action action)
         {
+            busy++;
             try { action(); }
             catch (OperationCanceledException) { }   // the user said no in a Windows dialog
             catch (Exception error) when (!(error is OutOfMemoryException)) { Program.Warn(error.Message); }
+            finally { busy--; }
         }
 
         /// <summary>In a menu "&amp;" marks a shortcut letter; account names are shown as they are.</summary>

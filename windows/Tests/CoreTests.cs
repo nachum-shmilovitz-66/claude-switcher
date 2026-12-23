@@ -176,6 +176,71 @@ public sealed class CommandLineTests
     public void Knows_which_links_finish_a_sign_in(string link, bool expected) =>
         Assert.Equal(expected, CommandLine.FinishesSignIn(link));
 
+    private const string Setup = "ClaudeSwitcher-x-Windows-Setup.exe", Pkg = "ClaudeSwitcher-x-macOS.pkg";
+
+    private static string Release(string tag, string flags, params string[] files) =>
+        "{\"html_url\":\"https://evil.example\",\"tag_name\":\"" + tag + "\"," + flags + "\"assets\":["
+            + string.Join(",", files.Select(f => "{\"size\":1,\"name\":\"" + f + "\"}")) + "]}";
+
+    private static ReleaseCheck.Answer ReadAll(out string newer, params string[] releases) =>
+        ReleaseCheck.Read(200, "[" + string.Join(",", releases) + "]", "0.1.9", "-Windows-Setup.exe", out newer);
+
+    private static ReleaseCheck.Answer Read(string tag, out string newer, string current = "0.1.9", int status = 200) =>
+        ReleaseCheck.Read(status, "[" + Release(tag, "", Setup) + "]", current, "-Windows-Setup.exe", out newer);
+
+    [Theory]
+    [InlineData("v0.1.10", "0.1.10")]
+    [InlineData("v1.0.0", "1.0.0")]
+    [InlineData("v0.1.9", "")]
+    [InlineData("v0.1.2", "")]
+    public void Compares_release_versions_as_numbers(string tag, string expected)
+    {
+        Assert.Equal(expected == "" ? ReleaseCheck.Answer.UpToDate : ReleaseCheck.Answer.Newer, Read(tag, out var newer));
+        Assert.Equal(expected, newer);
+    }
+
+    [Fact]
+    public void Only_releases_with_a_file_for_this_system_count()
+    {
+        Assert.Equal(ReleaseCheck.Answer.UpToDate, ReadAll(out _, Release("v0.2.0", "", Pkg)));
+        Assert.Equal(ReleaseCheck.Answer.Newer, ReadAll(out var newer,
+            Release("v0.3.1", "", Pkg), Release("v0.2.0", "", Setup), Release("v0.3.0", "", Pkg, Setup)));
+        Assert.Equal("0.3.0", newer);
+    }
+
+    [Fact]
+    public void Drafts_and_prereleases_do_not_count() => Assert.Equal(ReleaseCheck.Answer.UpToDate, ReadAll(out _,
+        Release("v0.3.0", "\"draft\":true,", Setup), Release("v0.2.0", "\"prerelease\":true,", Setup), Release("v0.1.9", "", Setup)));
+
+    [Fact]
+    public void A_failed_check_is_not_up_to_date()
+    {
+        Assert.Equal(ReleaseCheck.Answer.Unusable, Read("v0.1.9", out _, status: 403));
+        Assert.Equal(ReleaseCheck.Answer.Unusable, Read("v0.1.9", out _, status: 301));
+        Assert.Equal(ReleaseCheck.Answer.Unusable, Read("latest", out _));
+        Assert.Equal(ReleaseCheck.Answer.Unusable, Read("v0.1.9", out _, current: ""));
+        foreach (var body in new[] { "", "<html>", "[]", "{}", "[null]", "[{\"tag_name\":\"v9.0.0\"}]", "[{\"tag_name\":1,\"assets\":2}]" })
+            Assert.Equal(ReleaseCheck.Answer.Unusable, ReleaseCheck.Read(200, body, "0.1.9", ".exe", out _));
+    }
+
+    [Fact]
+    public void Only_opens_this_projects_release_pages()
+    {
+        Assert.Equal("https://github.com/nachum-shmilovitz-66/claude-switcher/releases/tag/v0.2.0", ReleaseCheck.PageOf("0.2.0"));
+        foreach (var bad in new[] { "", "0.2", "0.2.0/../../x", "0.2.0-beta", "0.2.0.1", "٠.٢.٠", "0..1", "1234567.0.0" })
+            Assert.Null(ReleaseCheck.PageOf(bad));
+    }
+
+    [Fact]
+    public void Checks_once_a_day_counted_from_the_last_answer()
+    {
+        var now = DateTime.UtcNow;
+        Assert.True(ReleaseCheck.IsDue(null, now));
+        Assert.False(ReleaseCheck.IsDue(now.AddHours(-23), now));
+        Assert.True(ReleaseCheck.IsDue(now.AddHours(-24), now));
+        Assert.True(ReleaseCheck.IsDue(now.AddHours(1), now));
+    }
+
     [Fact]
     public void Tells_the_main_process_and_its_folder()
     {

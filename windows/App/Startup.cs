@@ -14,7 +14,7 @@ namespace ClaudeSwitcher
         // Where Windows notes that the user turned an entry off in Task Manager or Settings: an odd first byte.
         private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
         // Not under LinkHandler's key: that one is deleted after every sign-in.
-        private const string SettingsKey = @"Software\Shmilovitz\ClaudeSwitcherSettings";
+        internal const string SettingsKey = @"Software\Shmilovitz\ClaudeSwitcherSettings";
         private const string DefaultApplied = "StartupDefaultApplied";
 
         public static bool IsOn

@@ -16,12 +16,16 @@ is built on). That is all: no patched app, no copied cookies, no stored password
 
 It is built so that you don't have to trust it blindly:
 
-- **It stores no secrets.** It keeps a list of account names and folder names, and a note that it has turned on Open at
-  Login once. You type your password into
+- **It stores no secrets.** It keeps a list of account names and folder names, a note that it has turned on Open at Login
+  once, whether to check for updates, and the last new version it told you about. You type your password into
   Claude or your browser, never into this app. It never reads the cookies or tokens in Claude's folders.
-- **It makes no network connections.** No update check, analytics or telemetry.
+- **It makes one network request, and you can turn it off.** At start and once a day it asks GitHub for the
+  releases of this project, so it can tell you about a new version. The request says nothing about you or your accounts;
+  GitHub sees your internet address, as any website does. Nothing is downloaded or installed. To stop it, untick
+  **Check for Updates Automatically** in the menu. There are no analytics and no telemetry. (Versions up to 0.1.2 made no
+  network connections at all.)
 - **It needs no administrator rights** to run, and it never changes the Claude app.
-- **It is small.** About 900 lines of code per platform, with no third-party libraries inside. Read it, then build it
+- **It is small.** Under 1,300 lines of code per platform, with no third-party libraries inside. Read it, then build it
   yourself.
 
 One part does touch your sign-in, and you should know about it: when you sign in through the browser, the browser sends
