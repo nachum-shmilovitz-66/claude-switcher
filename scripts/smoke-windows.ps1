@@ -1,5 +1,5 @@
 # Checks a Windows setup on a real Windows PC before it is published. Close nothing; your own Claude is not touched.
-#   powershell -ExecutionPolicy Bypass -File smoke-windows.ps1 .\ClaudeSwitcher-0.1.2-Windows-Setup.exe
+#   powershell -ExecutionPolicy Bypass -File smoke-windows.ps1 .\ClaudeSwitcher-0.2.0-Windows-Setup.exe
 param([Parameter(Mandatory)][string]$Setup)
 $ErrorActionPreference = 'Stop'
 $exe = Join-Path $env:LOCALAPPDATA 'Programs\Claude Switcher\ClaudeSwitcher.exe'

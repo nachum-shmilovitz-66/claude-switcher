@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.2.0
 - **New-version notice.** At start and once a day, Claude Switcher asks GitHub for the releases of this project and
   tells you once when there is a newer one, with a button that opens its page. This is the app's first and only network
   request: versions up to 0.1.2 made none. It sends nothing about you or your accounts, and downloads nothing. To turn it

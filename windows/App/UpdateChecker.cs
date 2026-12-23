@@ -73,7 +73,11 @@ namespace ClaudeSwitcher
         private async Task Tick()
         {
             if (!IsOn || IsChecking) return;
-            if (ReleaseCheck.IsDue(lastAnswer, DateTime.UtcNow)) await Check();
+            if (ReleaseCheck.IsDue(lastAnswer, DateTime.UtcNow))
+            {
+                await Check();
+                await Task.Yield();   // the user's own check goes first, and then there is nothing left to say here
+            }
             // Once per version. The menu keeps showing it after that.
             if (IsOn && Newer is string version && shown != version && Setting(Shown) as string != version) notify(version);
         }

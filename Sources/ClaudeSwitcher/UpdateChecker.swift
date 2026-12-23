@@ -89,7 +89,8 @@ final class UpdateChecker: NSObject, URLSessionDataDelegate {
         body = Data()
         let callers = waiting
         waiting = []
-        callers.forEach { $0(outcome) }
+        // Last one first: the user's own check before the automatic one, which then has nothing left to say.
+        callers.reversed().forEach { $0(outcome) }
     }
 
     private func read(status: Int, _ error: Error?) -> Outcome {
