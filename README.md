@@ -6,6 +6,14 @@ code, but not released yet.
 
 > Independent project. Not made by, affiliated with, or endorsed by Anthropic. "Claude" is Anthropic's trademark.
 
+<p align="center">
+  <img src="docs/screenshots/menu.png" width="49%" alt="The Claude Switcher menu with two accounts, Work and Private. A green dot shows that Work is open.">
+  <img src="docs/screenshots/add-account.png" width="49%" alt="The Add an account window, which asks for a name.">
+</p>
+<p align="center">
+  <img src="docs/screenshots/manage.png" width="99%" alt="The Manage menu of an account: rename, sign in with the browser, show its data folder, remove.">
+</p>
+
 ## How it works
 
 Claude's desktop app keeps your sign-in in a data folder. Claude Switcher starts the same, unmodified Claude app once
