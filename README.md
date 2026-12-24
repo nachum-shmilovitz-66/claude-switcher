@@ -90,9 +90,8 @@ On a Mac with a full menu bar, open Claude Switcher again from Spotlight: its me
 - Each account that uses Cowork downloads its own virtual machine, several gigabytes.
 - `--user-data-dir` isn't a documented Claude feature, so a Claude update could break this app.
 - Use it for accounts that are yours, and follow your employer's rules and Anthropic's terms for them.
-
-- **This is a first version.** Adding, switching, closing and removing accounts are tested. A complete browser sign-in
-  of a second account isn't yet. If something goes wrong there, please [open an issue](../../issues).
+- **This is an early version.** On a Mac, adding, signing in with the browser, switching, closing and removing accounts
+  have been tried. If something goes wrong, please [open an issue](../../issues).
 
 ## Remove
 
